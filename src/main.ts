@@ -74,7 +74,6 @@ export async function run(): Promise<void> {
         prNumber,
         body: markdown,
         mode: inputs.commentMode,
-        marker: inputs.commentMarker,
       })
       core.setOutput('comment-id', result.commentId !== null ? String(result.commentId) : '')
       core.setOutput('comment-url', result.url ?? '')

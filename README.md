@@ -77,18 +77,6 @@ That is it. The Action will resolve the PR from `head-sha`, render the report, a
           comment-mode: append
 ```
 
-### Multiple sticky scopes on one PR
-
-If you want the same PR to host more than one independent sticky comment (e.g. one for the main suite and one for the e2e suite), give each invocation its own `comment-marker`:
-
-```yaml
-      - uses: hatsu38/ci-timing-report@v1
-        with:
-          workflows: |
-            E2E
-          comment-marker: '<!-- ci-timing-report:e2e -->'
-```
-
 ### Output-only (do not post a comment)
 
 ```yaml
@@ -115,7 +103,6 @@ If you want the same PR to host more than one independent sticky comment (e.g. o
 | `language` | no | `en` | `en` or `ja`. |
 | `output-path` | no | — | If set, the rendered Markdown is written to this path. |
 | `comment-mode` | no | `sticky` | `sticky` (update one comment per PR), `append` (new comment per run), or `off` (do not post). |
-| `comment-marker` | no | `<!-- ci-timing-report -->` | HTML comment used to identify the sticky comment. Override to maintain multiple sticky scopes on the same PR. |
 | `pr-number` | no | — | PR number to comment on. When omitted, the PR is resolved automatically from `head-sha`. |
 
 ## Outputs

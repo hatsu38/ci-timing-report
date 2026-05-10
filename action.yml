@@ -32,10 +32,6 @@ inputs:
     description: 'How to post the rendered report on the associated pull request. `sticky` (default) creates one comment per PR and updates it on every run; `append` adds a new comment on every run; `off` disables posting entirely.'
     required: false
     default: 'sticky'
-  comment-marker:
-    description: 'HTML comment used to identify the sticky comment authored by this Action. Override it to maintain multiple independent sticky comments on the same PR.'
-    required: false
-    default: '<!-- ci-timing-report -->'
   pr-number:
     description: 'Pull request number to comment on. When omitted, the PR is resolved automatically from `head-sha`.'
     required: false

@@ -4,7 +4,9 @@ import { listIssueComments, type Octokit, type RepoRef } from './github-client'
 export const COMMENT_MODES = ['off', 'sticky', 'append'] as const
 export type CommentMode = (typeof COMMENT_MODES)[number]
 
-export const DEFAULT_COMMENT_MARKER = '<!-- ci-timing-report -->'
+// Hidden HTML comment used to recognise our own sticky comment on later runs.
+// Lives on the first line of the body so GitHub's preview never surfaces it.
+export const STICKY_MARKER = '<!-- ci-timing-report -->'
 
 export interface PostCommentParams {
   octokit: Octokit
@@ -12,7 +14,6 @@ export interface PostCommentParams {
   prNumber: number
   body: string
   mode: CommentMode
-  marker: string
 }
 
 export interface PostCommentResult {
@@ -27,18 +28,15 @@ export async function postComment({
   prNumber,
   body,
   mode,
-  marker,
 }: PostCommentParams): Promise<PostCommentResult> {
   if (mode === 'off') {
     return { action: 'skipped', commentId: null, url: null }
   }
 
-  // Marker stays on the first line so it does not show up in the rendered
-  // preview that GitHub generates from a comment's leading text.
-  const wrapped = body.startsWith(marker) ? body : `${marker}\n${body}`
+  const wrapped = body.startsWith(STICKY_MARKER) ? body : `${STICKY_MARKER}\n${body}`
 
   if (mode === 'sticky') {
-    const existing = await findStickyComment(octokit, ref, prNumber, marker)
+    const existing = await findStickyComment(octokit, ref, prNumber)
     if (existing) {
       const { data } = await octokit.rest.issues.updateComment({
         owner: ref.owner,
@@ -65,9 +63,8 @@ async function findStickyComment(
   octokit: Octokit,
   ref: RepoRef,
   prNumber: number,
-  marker: string,
 ): Promise<{ id: number } | null> {
   const comments = await listIssueComments(octokit, ref, prNumber)
-  const hit = comments.find((c) => c.body?.includes(marker))
+  const hit = comments.find((c) => c.body?.includes(STICKY_MARKER))
   return hit ? { id: hit.id } : null
 }

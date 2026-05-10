@@ -1,5 +1,5 @@
 import * as core from '@actions/core'
-import { COMMENT_MODES, DEFAULT_COMMENT_MARKER, type CommentMode } from './comment-poster'
+import { COMMENT_MODES, type CommentMode } from './comment-poster'
 import type { Language } from './types'
 
 export interface ActionInputs {
@@ -10,7 +10,6 @@ export interface ActionInputs {
   language: Language
   outputPath: string | null
   commentMode: CommentMode
-  commentMarker: string
   prNumber: number | null
 }
 
@@ -22,7 +21,6 @@ export function readInputs(): ActionInputs {
   const languageRaw = core.getInput('language') || 'en'
   const outputPath = core.getInput('output-path') || ''
   const commentModeRaw = (core.getInput('comment-mode') || 'sticky').toLowerCase()
-  const commentMarker = core.getInput('comment-marker') || DEFAULT_COMMENT_MARKER
   const prNumberRaw = core.getInput('pr-number') || ''
 
   const workflows = workflowsRaw
@@ -63,7 +61,6 @@ export function readInputs(): ActionInputs {
     language,
     outputPath: outputPath || null,
     commentMode,
-    commentMarker,
     prNumber,
   }
 }

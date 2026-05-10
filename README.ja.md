@@ -77,18 +77,6 @@ jobs:
           comment-mode: append
 ```
 
-### 同じ PR で複数のスティッキーコメントを使い分ける
-
-`comment-marker` を変えると、同一 PR 内で独立した sticky スコープを持てます（例: メイン suite 用と e2e suite 用）。
-
-```yaml
-      - uses: hatsu38/ci-timing-report@v1
-        with:
-          workflows: |
-            E2E
-          comment-marker: '<!-- ci-timing-report:e2e -->'
-```
-
 ### 投稿しない（output だけ使う）
 
 ```yaml
@@ -115,7 +103,6 @@ jobs:
 | `language` | no | `en` | `en` または `ja`。 |
 | `output-path` | no | — | 指定すると Markdown をこのパスにも書き出す。 |
 | `comment-mode` | no | `sticky` | `sticky`（PR ごとに 1 コメントを更新）、`append`（毎回新規）、`off`（投稿しない）。 |
-| `comment-marker` | no | `<!-- ci-timing-report -->` | sticky コメントを識別する HTML コメント。同一 PR で複数 sticky を使い分けたいときに変更する。 |
 | `pr-number` | no | — | コメント先 PR 番号。省略時は `head-sha` から自動解決する。 |
 
 ## outputs
