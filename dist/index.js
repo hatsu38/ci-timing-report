@@ -30050,21 +30050,21 @@ var __importStar = (this && this.__importStar) || (function () {
     };
 })();
 Object.defineProperty(exports, "__esModule", ({ value: true }));
-exports.DEFAULT_COMMENT_MARKER = exports.COMMENT_MODES = void 0;
+exports.STICKY_MARKER = exports.COMMENT_MODES = void 0;
 exports.postComment = postComment;
 const core = __importStar(__nccwpck_require__(6966));
 const github_client_1 = __nccwpck_require__(9247);
 exports.COMMENT_MODES = ['off', 'sticky', 'append'];
-exports.DEFAULT_COMMENT_MARKER = '<!-- ci-timing-report -->';
-async function postComment({ octokit, ref, prNumber, body, mode, marker, }) {
+// Hidden HTML comment used to recognise our own sticky comment on later runs.
+// Lives on the first line of the body so GitHub's preview never surfaces it.
+exports.STICKY_MARKER = '<!-- ci-timing-report -->';
+async function postComment({ octokit, ref, prNumber, body, mode, }) {
     if (mode === 'off') {
         return { action: 'skipped', commentId: null, url: null };
     }
-    // Marker stays on the first line so it does not show up in the rendered
-    // preview that GitHub generates from a comment's leading text.
-    const wrapped = body.startsWith(marker) ? body : `${marker}\n${body}`;
+    const wrapped = body.startsWith(exports.STICKY_MARKER) ? body : `${exports.STICKY_MARKER}\n${body}`;
     if (mode === 'sticky') {
-        const existing = await findStickyComment(octokit, ref, prNumber, marker);
+        const existing = await findStickyComment(octokit, ref, prNumber);
         if (existing) {
             const { data } = await octokit.rest.issues.updateComment({
                 owner: ref.owner,
@@ -30085,9 +30085,9 @@ async function postComment({ octokit, ref, prNumber, body, mode, marker, }) {
     core.info(`Created PR comment #${data.id} on PR #${prNumber} (${mode} mode).`);
     return { action: 'created', commentId: data.id, url: data.html_url };
 }
-async function findStickyComment(octokit, ref, prNumber, marker) {
+async function findStickyComment(octokit, ref, prNumber) {
     const comments = await (0, github_client_1.listIssueComments)(octokit, ref, prNumber);
-    const hit = comments.find((c) => c.body?.includes(marker));
+    const hit = comments.find((c) => c.body?.includes(exports.STICKY_MARKER));
     return hit ? { id: hit.id } : null;
 }
 
@@ -30327,7 +30327,6 @@ function readInputs() {
     const languageRaw = core.getInput('language') || 'en';
     const outputPath = core.getInput('output-path') || '';
     const commentModeRaw = (core.getInput('comment-mode') || 'sticky').toLowerCase();
-    const commentMarker = core.getInput('comment-marker') || comment_poster_1.DEFAULT_COMMENT_MARKER;
     const prNumberRaw = core.getInput('pr-number') || '';
     const workflows = workflowsRaw
         .split(/\r?\n/)
@@ -30362,7 +30361,6 @@ function readInputs() {
         language,
         outputPath: outputPath || null,
         commentMode,
-        commentMarker,
         prNumber,
     };
 }
@@ -30468,7 +30466,6 @@ async function run() {
                 prNumber,
                 body: markdown,
                 mode: inputs.commentMode,
-                marker: inputs.commentMarker,
             });
             core.setOutput('comment-id', result.commentId !== null ? String(result.commentId) : '');
             core.setOutput('comment-url', result.url ?? '');
