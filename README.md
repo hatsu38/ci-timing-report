@@ -55,22 +55,19 @@ jobs:
     steps:
       - uses: hatsu38/ci-timing-report@v1
         with:
-          head-sha: ${{ github.event.workflow_run.head_sha }}
           workflows: |
             Build
             Lint
             Test
-          language: en
 ```
 
-That is it. The Action will resolve the PR from `head-sha`, render the report, and update its sticky comment on the PR.
+That is it. The Action resolves the head SHA from the event payload, finds the associated PR, renders the report, and updates the sticky comment on the PR — no other inputs required.
 
 ### Append mode (keep every run as a separate comment)
 
 ```yaml
       - uses: hatsu38/ci-timing-report@v1
         with:
-          head-sha: ${{ github.event.workflow_run.head_sha }}
           workflows: |
             Build
             Test
@@ -83,7 +80,6 @@ That is it. The Action will resolve the PR from `head-sha`, render the report, a
       - id: report
         uses: hatsu38/ci-timing-report@v1
         with:
-          head-sha: ${{ github.event.workflow_run.head_sha }}
           workflows: |
             Build
             Test
@@ -98,7 +94,7 @@ That is it. The Action will resolve the PR from `head-sha`, render the report, a
 |------|:--:|---|---|
 | `github-token` | yes | `${{ github.token }}` | Token used to call the Actions API. Needs `actions: read`, plus `pull-requests: write` when `comment-mode` is not `off`. |
 | `repository` | no | `${{ github.repository }}` | Target repository in `owner/repo` form. |
-| `head-sha` | yes | — | Commit SHA to aggregate runs for. Pass `${{ github.event.workflow_run.head_sha }}`. |
+| `head-sha` | no | _resolved from event_ | Commit SHA to aggregate runs for. Defaults to `workflow_run.head_sha`, then `pull_request.head.sha`, then `push.after`, then `github.sha`. |
 | `workflows` | yes | — | Newline-separated list of workflow `name:` values to track. |
 | `language` | no | `en` | `en` or `ja`. |
 | `output-path` | no | — | If set, the rendered Markdown is written to this path. |

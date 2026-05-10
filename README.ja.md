@@ -55,7 +55,6 @@ jobs:
     steps:
       - uses: hatsu38/ci-timing-report@v1
         with:
-          head-sha: ${{ github.event.workflow_run.head_sha }}
           workflows: |
             Build
             Lint
@@ -63,14 +62,13 @@ jobs:
           language: ja
 ```
 
-これだけで `head-sha` から PR を解決し、レポートを生成し、スティッキーコメントを更新します。
+これだけで event payload から head SHA を解決し、関連 PR を見つけ、レポートを生成し、スティッキーコメントを更新します。他の input は基本不要です。
 
 ### append モード（毎回コメントを新規作成）
 
 ```yaml
       - uses: hatsu38/ci-timing-report@v1
         with:
-          head-sha: ${{ github.event.workflow_run.head_sha }}
           workflows: |
             Build
             Test
@@ -83,7 +81,6 @@ jobs:
       - id: report
         uses: hatsu38/ci-timing-report@v1
         with:
-          head-sha: ${{ github.event.workflow_run.head_sha }}
           workflows: |
             Build
             Test
@@ -98,7 +95,7 @@ jobs:
 |------|:--:|---|---|
 | `github-token` | yes | `${{ github.token }}` | Actions API 用トークン。`actions: read` が必須、`comment-mode` が `off` 以外なら `pull-requests: write` も必要。 |
 | `repository` | no | `${{ github.repository }}` | `owner/repo` 形式。 |
-| `head-sha` | yes | — | 集計対象のコミット SHA。`${{ github.event.workflow_run.head_sha }}` を渡す。 |
+| `head-sha` | no | _event から自動解決_ | 集計対象のコミット SHA。`workflow_run.head_sha` → `pull_request.head.sha` → `push.after` → `github.sha` の順でフォールバック。 |
 | `workflows` | yes | — | 改行区切りで追跡対象 workflow 名（`name:` フィールド値）を列挙。 |
 | `language` | no | `en` | `en` または `ja`。 |
 | `output-path` | no | — | 指定すると Markdown をこのパスにも書き出す。 |

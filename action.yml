@@ -16,8 +16,8 @@ inputs:
     required: false
     default: ${{ github.repository }}
   head-sha:
-    description: 'Commit SHA to aggregate workflow runs for. Pass `${{ github.event.workflow_run.head_sha }}`.'
-    required: true
+    description: 'Commit SHA to aggregate workflow runs for. When omitted, it is resolved automatically from the triggering event (workflow_run.head_sha, pull_request.head.sha, push.after, or github.sha).'
+    required: false
   workflows:
     description: 'Newline-separated list of workflow names to track (matches the `name:` field of each workflow file).'
     required: true

@@ -1,4 +1,5 @@
 import * as core from '@actions/core'
+import * as github from '@actions/github'
 import { COMMENT_MODES, type CommentMode } from './comment-poster'
 import type { Language } from './types'
 
@@ -16,7 +17,7 @@ export interface ActionInputs {
 export function readInputs(): ActionInputs {
   const token = core.getInput('github-token', { required: true })
   const repository = core.getInput('repository', { required: true })
-  const headSha = core.getInput('head-sha', { required: true })
+  const headSha = resolveHeadSha(core.getInput('head-sha'))
   const workflowsRaw = core.getInput('workflows', { required: true })
   const languageRaw = core.getInput('language') || 'en'
   const outputPath = core.getInput('output-path') || ''
@@ -63,4 +64,26 @@ export function readInputs(): ActionInputs {
     commentMode,
     prNumber,
   }
+}
+
+function resolveHeadSha(explicit: string): string {
+  if (explicit) return explicit
+
+  const payload = github.context.payload as {
+    workflow_run?: { head_sha?: string }
+    pull_request?: { head?: { sha?: string } }
+    after?: string
+  }
+  const sha =
+    payload.workflow_run?.head_sha ||
+    payload.pull_request?.head?.sha ||
+    payload.after ||
+    github.context.sha
+
+  if (!sha) {
+    throw new Error(
+      '`head-sha` input was not provided and could not be resolved from the event payload.',
+    )
+  }
+  return sha
 }
