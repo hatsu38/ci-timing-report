@@ -6,6 +6,8 @@ import { readInputs } from './inputs'
 import { listJobsForRun, listRunsForSha, parseRepository } from './github-client'
 import { detectPendingWorkflows, selectLatestRunByWorkflow } from './analyzers/pending-detector'
 import { renderReport } from './renderers/markdown-renderer'
+import { resolvePullRequestNumber } from './pr-resolver'
+import { postComment } from './comment-poster'
 import type { WorkflowJob } from './types'
 
 export async function run(): Promise<void> {
@@ -52,6 +54,29 @@ export async function run(): Promise<void> {
     await fs.mkdir(path.dirname(outPath), { recursive: true })
     await fs.writeFile(outPath, markdown, 'utf8')
     core.info(`Wrote rendered markdown to ${outPath}`)
+  }
+
+  if (inputs.commentMode !== 'off') {
+    const prNumber = await resolvePullRequestNumber(
+      octokit,
+      ref,
+      inputs.headSha,
+      inputs.prNumber,
+    )
+    if (prNumber === null) {
+      core.info('Skipping comment post: no associated pull request.')
+    } else {
+      const result = await postComment({
+        octokit,
+        ref,
+        prNumber,
+        body: markdown,
+        mode: inputs.commentMode,
+        marker: inputs.commentMarker,
+      })
+      core.setOutput('comment-id', result.commentId !== null ? String(result.commentId) : '')
+      core.setOutput('comment-url', result.url ?? '')
+    }
   }
 }
 
