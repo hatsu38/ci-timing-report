@@ -8,6 +8,17 @@ export interface RepoRef {
   repo: string
 }
 
+export interface AssociatedPullRequest {
+  number: number
+  state: 'open' | 'closed'
+}
+
+export interface IssueComment {
+  id: number
+  body?: string | null | undefined
+  html_url?: string | null | undefined
+}
+
 export function parseRepository(repository: string): RepoRef {
   const [owner, repo] = repository.split('/')
   if (!owner || !repo) {
@@ -66,4 +77,33 @@ export async function listJobsForRun(
       number: s.number,
     })),
   }))
+}
+
+export async function listPullRequestsForCommit(
+  octokit: Octokit,
+  ref: RepoRef,
+  commitSha: string,
+): Promise<AssociatedPullRequest[]> {
+  const { data } = await octokit.rest.repos.listPullRequestsAssociatedWithCommit({
+    owner: ref.owner,
+    repo: ref.repo,
+    commit_sha: commitSha,
+  })
+  return data.map((pr) => ({
+    number: pr.number,
+    state: pr.state === 'open' ? 'open' : 'closed',
+  }))
+}
+
+export async function listIssueComments(
+  octokit: Octokit,
+  ref: RepoRef,
+  issueNumber: number,
+): Promise<IssueComment[]> {
+  return octokit.paginate(octokit.rest.issues.listComments, {
+    owner: ref.owner,
+    repo: ref.repo,
+    issue_number: issueNumber,
+    per_page: 100,
+  })
 }

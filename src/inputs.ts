@@ -1,5 +1,5 @@
 import * as core from '@actions/core'
-import { DEFAULT_COMMENT_MARKER, type CommentMode } from './comment-poster'
+import { COMMENT_MODES, DEFAULT_COMMENT_MARKER, type CommentMode } from './comment-poster'
 import type { Language } from './types'
 
 export interface ActionInputs {
@@ -39,12 +39,11 @@ export function readInputs(): ActionInputs {
     core.warning(`Unsupported language "${languageRaw}", falling back to "en".`)
   }
 
-  let commentMode: CommentMode
-  if (commentModeRaw === 'off' || commentModeRaw === 'sticky' || commentModeRaw === 'append') {
-    commentMode = commentModeRaw
-  } else {
+  const commentMode: CommentMode = (COMMENT_MODES as readonly string[]).includes(commentModeRaw)
+    ? (commentModeRaw as CommentMode)
+    : 'sticky'
+  if (commentMode !== commentModeRaw) {
     core.warning(`Unsupported comment-mode "${commentModeRaw}", falling back to "sticky".`)
-    commentMode = 'sticky'
   }
 
   let prNumber: number | null = null
