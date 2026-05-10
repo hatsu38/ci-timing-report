@@ -1,0 +1,42 @@
+name: 'CI Timing Report'
+description: 'Aggregate GitHub Actions workflow run durations for a PR head SHA and render them as a Markdown report.'
+author: 'hatsu38'
+
+branding:
+  icon: 'clock'
+  color: 'blue'
+
+inputs:
+  github-token:
+    description: 'GitHub token used to call the Actions API. Needs `actions: read` permission.'
+    required: true
+    default: ${{ github.token }}
+  repository:
+    description: 'Target repository in `owner/repo` form. Defaults to the current repository.'
+    required: false
+    default: ${{ github.repository }}
+  head-sha:
+    description: 'Commit SHA to aggregate workflow runs for. Pass `${{ github.event.workflow_run.head_sha }}`.'
+    required: true
+  workflows:
+    description: 'Newline-separated list of workflow names to track (matches the `name:` field of each workflow file).'
+    required: true
+  language:
+    description: 'Output language. Supported: `en` (default), `ja`.'
+    required: false
+    default: 'en'
+  output-path:
+    description: 'When set, the rendered Markdown is written to this path in addition to being exposed via outputs.'
+    required: false
+
+outputs:
+  markdown:
+    description: 'Rendered Markdown report. Empty string when at least one tracked workflow is still pending.'
+  pending:
+    description: '"true" when at least one tracked workflow is not yet completed; otherwise "false".'
+  total-duration-seconds:
+    description: 'Wall-clock total duration in seconds across all tracked runs (min start to max end).'
+
+runs:
+  using: 'node20'
+  main: 'dist/index.js'
