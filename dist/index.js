@@ -30011,6 +30011,89 @@ function detectPendingWorkflows(trackedWorkflows, runsByWorkflow) {
 
 /***/ }),
 
+/***/ 3353:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.DEFAULT_COMMENT_MARKER = exports.COMMENT_MODES = void 0;
+exports.postComment = postComment;
+const core = __importStar(__nccwpck_require__(6966));
+const github_client_1 = __nccwpck_require__(9247);
+exports.COMMENT_MODES = ['off', 'sticky', 'append'];
+exports.DEFAULT_COMMENT_MARKER = '<!-- ci-timing-report -->';
+async function postComment({ octokit, ref, prNumber, body, mode, marker, }) {
+    if (mode === 'off') {
+        return { action: 'skipped', commentId: null, url: null };
+    }
+    // Marker stays on the first line so it does not show up in the rendered
+    // preview that GitHub generates from a comment's leading text.
+    const wrapped = body.startsWith(marker) ? body : `${marker}\n${body}`;
+    if (mode === 'sticky') {
+        const existing = await findStickyComment(octokit, ref, prNumber, marker);
+        if (existing) {
+            const { data } = await octokit.rest.issues.updateComment({
+                owner: ref.owner,
+                repo: ref.repo,
+                comment_id: existing.id,
+                body: wrapped,
+            });
+            core.info(`Updated sticky PR comment #${data.id} on PR #${prNumber}.`);
+            return { action: 'updated', commentId: data.id, url: data.html_url };
+        }
+    }
+    const { data } = await octokit.rest.issues.createComment({
+        owner: ref.owner,
+        repo: ref.repo,
+        issue_number: prNumber,
+        body: wrapped,
+    });
+    core.info(`Created PR comment #${data.id} on PR #${prNumber} (${mode} mode).`);
+    return { action: 'created', commentId: data.id, url: data.html_url };
+}
+async function findStickyComment(octokit, ref, prNumber, marker) {
+    const comments = await (0, github_client_1.listIssueComments)(octokit, ref, prNumber);
+    const hit = comments.find((c) => c.body?.includes(marker));
+    return hit ? { id: hit.id } : null;
+}
+
+
+/***/ }),
+
 /***/ 9247:
 /***/ ((__unused_webpack_module, exports) => {
 
@@ -30020,6 +30103,8 @@ Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.parseRepository = parseRepository;
 exports.listRunsForSha = listRunsForSha;
 exports.listJobsForRun = listJobsForRun;
+exports.listPullRequestsForCommit = listPullRequestsForCommit;
+exports.listIssueComments = listIssueComments;
 function parseRepository(repository) {
     const [owner, repo] = repository.split('/');
     if (!owner || !repo) {
@@ -30068,6 +30153,25 @@ async function listJobsForRun(octokit, ref, runId) {
             number: s.number,
         })),
     }));
+}
+async function listPullRequestsForCommit(octokit, ref, commitSha) {
+    const { data } = await octokit.rest.repos.listPullRequestsAssociatedWithCommit({
+        owner: ref.owner,
+        repo: ref.repo,
+        commit_sha: commitSha,
+    });
+    return data.map((pr) => ({
+        number: pr.number,
+        state: pr.state === 'open' ? 'open' : 'closed',
+    }));
+}
+async function listIssueComments(octokit, ref, issueNumber) {
+    return octokit.paginate(octokit.rest.issues.listComments, {
+        owner: ref.owner,
+        repo: ref.repo,
+        issue_number: issueNumber,
+        per_page: 100,
+    });
 }
 
 
@@ -30214,6 +30318,7 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.readInputs = readInputs;
 const core = __importStar(__nccwpck_require__(6966));
+const comment_poster_1 = __nccwpck_require__(3353);
 function readInputs() {
     const token = core.getInput('github-token', { required: true });
     const repository = core.getInput('repository', { required: true });
@@ -30221,6 +30326,9 @@ function readInputs() {
     const workflowsRaw = core.getInput('workflows', { required: true });
     const languageRaw = core.getInput('language') || 'en';
     const outputPath = core.getInput('output-path') || '';
+    const commentModeRaw = (core.getInput('comment-mode') || 'sticky').toLowerCase();
+    const commentMarker = core.getInput('comment-marker') || comment_poster_1.DEFAULT_COMMENT_MARKER;
+    const prNumberRaw = core.getInput('pr-number') || '';
     const workflows = workflowsRaw
         .split(/\r?\n/)
         .map((line) => line.trim())
@@ -30232,6 +30340,20 @@ function readInputs() {
     if (languageRaw !== 'en' && languageRaw !== 'ja') {
         core.warning(`Unsupported language "${languageRaw}", falling back to "en".`);
     }
+    const commentMode = comment_poster_1.COMMENT_MODES.includes(commentModeRaw)
+        ? commentModeRaw
+        : 'sticky';
+    if (commentMode !== commentModeRaw) {
+        core.warning(`Unsupported comment-mode "${commentModeRaw}", falling back to "sticky".`);
+    }
+    let prNumber = null;
+    if (prNumberRaw) {
+        const parsed = Number.parseInt(prNumberRaw, 10);
+        if (!Number.isInteger(parsed) || parsed <= 0) {
+            throw new Error(`\`pr-number\` must be a positive integer, got "${prNumberRaw}".`);
+        }
+        prNumber = parsed;
+    }
     return {
         token,
         repository,
@@ -30239,6 +30361,9 @@ function readInputs() {
         workflows,
         language,
         outputPath: outputPath || null,
+        commentMode,
+        commentMarker,
+        prNumber,
     };
 }
 
@@ -30293,6 +30418,8 @@ const inputs_1 = __nccwpck_require__(6713);
 const github_client_1 = __nccwpck_require__(9247);
 const pending_detector_1 = __nccwpck_require__(1899);
 const markdown_renderer_1 = __nccwpck_require__(146);
+const pr_resolver_1 = __nccwpck_require__(5653);
+const comment_poster_1 = __nccwpck_require__(3353);
 async function run() {
     const inputs = (0, inputs_1.readInputs)();
     const ref = (0, github_client_1.parseRepository)(inputs.repository);
@@ -30309,14 +30436,11 @@ async function run() {
         core.setOutput('total-duration-seconds', '0');
         return;
     }
-    const jobsByRunId = new Map();
-    for (const name of inputs.workflows) {
-        const run = runsByWorkflow[name];
-        if (!run)
-            continue;
-        const jobs = await (0, github_client_1.listJobsForRun)(octokit, ref, run.id);
-        jobsByRunId.set(run.id, jobs);
-    }
+    const runsToFetch = inputs.workflows
+        .map((name) => runsByWorkflow[name])
+        .filter((run) => run !== undefined);
+    const jobsForRuns = await Promise.all(runsToFetch.map((run) => (0, github_client_1.listJobsForRun)(octokit, ref, run.id)));
+    const jobsByRunId = new Map(runsToFetch.map((run, idx) => [run.id, jobsForRuns[idx]]));
     const { markdown, totalDurationSeconds } = (0, markdown_renderer_1.renderReport)({
         trackedWorkflows: inputs.workflows,
         runsByWorkflow,
@@ -30332,6 +30456,24 @@ async function run() {
         await fs.writeFile(outPath, markdown, 'utf8');
         core.info(`Wrote rendered markdown to ${outPath}`);
     }
+    if (inputs.commentMode !== 'off') {
+        const prNumber = await (0, pr_resolver_1.resolvePullRequestNumber)(octokit, ref, inputs.headSha, inputs.prNumber);
+        if (prNumber === null) {
+            core.info('Skipping comment post: no associated pull request.');
+        }
+        else {
+            const result = await (0, comment_poster_1.postComment)({
+                octokit,
+                ref,
+                prNumber,
+                body: markdown,
+                mode: inputs.commentMode,
+                marker: inputs.commentMarker,
+            });
+            core.setOutput('comment-id', result.commentId !== null ? String(result.commentId) : '');
+            core.setOutput('comment-url', result.url ?? '');
+        }
+    }
 }
 run().catch((error) => {
     if (error instanceof Error) {
@@ -30343,6 +30485,68 @@ run().catch((error) => {
         core.setFailed(String(error));
     }
 });
+
+
+/***/ }),
+
+/***/ 5653:
+/***/ (function(__unused_webpack_module, exports, __nccwpck_require__) {
+
+"use strict";
+
+var __createBinding = (this && this.__createBinding) || (Object.create ? (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    var desc = Object.getOwnPropertyDescriptor(m, k);
+    if (!desc || ("get" in desc ? !m.__esModule : desc.writable || desc.configurable)) {
+      desc = { enumerable: true, get: function() { return m[k]; } };
+    }
+    Object.defineProperty(o, k2, desc);
+}) : (function(o, m, k, k2) {
+    if (k2 === undefined) k2 = k;
+    o[k2] = m[k];
+}));
+var __setModuleDefault = (this && this.__setModuleDefault) || (Object.create ? (function(o, v) {
+    Object.defineProperty(o, "default", { enumerable: true, value: v });
+}) : function(o, v) {
+    o["default"] = v;
+});
+var __importStar = (this && this.__importStar) || (function () {
+    var ownKeys = function(o) {
+        ownKeys = Object.getOwnPropertyNames || function (o) {
+            var ar = [];
+            for (var k in o) if (Object.prototype.hasOwnProperty.call(o, k)) ar[ar.length] = k;
+            return ar;
+        };
+        return ownKeys(o);
+    };
+    return function (mod) {
+        if (mod && mod.__esModule) return mod;
+        var result = {};
+        if (mod != null) for (var k = ownKeys(mod), i = 0; i < k.length; i++) if (k[i] !== "default") __createBinding(result, mod, k[i]);
+        __setModuleDefault(result, mod);
+        return result;
+    };
+})();
+Object.defineProperty(exports, "__esModule", ({ value: true }));
+exports.resolvePullRequestNumber = resolvePullRequestNumber;
+const core = __importStar(__nccwpck_require__(6966));
+const github_client_1 = __nccwpck_require__(9247);
+async function resolvePullRequestNumber(octokit, ref, headSha, explicit) {
+    if (explicit !== null)
+        return explicit;
+    const prs = await (0, github_client_1.listPullRequestsForCommit)(octokit, ref, headSha);
+    if (prs.length === 0) {
+        core.info(`No pull request found for commit ${headSha}.`);
+        return null;
+    }
+    // Prefer an open PR so we comment on the work-in-progress branch when the
+    // same commit also lives on a closed/merged backport.
+    const chosen = prs.find((pr) => pr.state === 'open') ?? prs[0];
+    if (prs.length > 1) {
+        core.info(`Multiple pull requests reference ${headSha}; selecting #${chosen.number} (state=${chosen.state}).`);
+    }
+    return chosen.number;
+}
 
 
 /***/ }),
