@@ -30318,11 +30318,12 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", ({ value: true }));
 exports.readInputs = readInputs;
 const core = __importStar(__nccwpck_require__(6966));
+const github = __importStar(__nccwpck_require__(4903));
 const comment_poster_1 = __nccwpck_require__(3353);
 function readInputs() {
     const token = core.getInput('github-token', { required: true });
     const repository = core.getInput('repository', { required: true });
-    const headSha = core.getInput('head-sha', { required: true });
+    const headSha = resolveHeadSha(core.getInput('head-sha'));
     const workflowsRaw = core.getInput('workflows', { required: true });
     const languageRaw = core.getInput('language') || 'en';
     const outputPath = core.getInput('output-path') || '';
@@ -30363,6 +30364,19 @@ function readInputs() {
         commentMode,
         prNumber,
     };
+}
+function resolveHeadSha(explicit) {
+    if (explicit)
+        return explicit;
+    const payload = github.context.payload;
+    const sha = payload.workflow_run?.head_sha ||
+        payload.pull_request?.head?.sha ||
+        payload.after ||
+        github.context.sha;
+    if (!sha) {
+        throw new Error('`head-sha` input was not provided and could not be resolved from the event payload.');
+    }
+    return sha;
 }
 
 
