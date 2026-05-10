@@ -1,0 +1,44 @@
+version: 2
+updates:
+  # npm ecosystem (Dependabot also detects pnpm-lock.yaml under the npm key).
+  - package-ecosystem: "npm"
+    directory: "/"
+    schedule:
+      interval: "daily"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(deps)"
+      prefix-development: "chore(deps-dev)"
+      include: "scope"
+    groups:
+      # Keep @actions/core and @actions/github moving together so the action
+      # toolkit upgrades stay coherent.
+      actions-toolkit:
+        patterns:
+          - "@actions/*"
+      # Bundle dev-dependency minor/patch bumps (typescript, @types/*, ncc,
+      # eslint, jest, ts-jest, prettier, ...) into a single PR to cut review
+      # noise. Major bumps are intentionally left out so they remain individual
+      # PRs that can be inspected on their own.
+      dev-minor-patch:
+        dependency-type: "development"
+        update-types:
+          - "minor"
+          - "patch"
+
+  # GitHub Actions referenced from .github/workflows/*.yml `uses:` entries.
+  - package-ecosystem: "github-actions"
+    directory: "/"
+    schedule:
+      interval: "daily"
+    open-pull-requests-limit: 5
+    commit-message:
+      prefix: "chore(actions)"
+      include: "scope"
+    groups:
+      actions-minor-patch:
+        patterns:
+          - "*"
+        update-types:
+          - "minor"
+          - "patch"
