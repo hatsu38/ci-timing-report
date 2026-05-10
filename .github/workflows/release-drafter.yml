@@ -1,0 +1,26 @@
+name: Release Drafter
+
+on:
+  push:
+    branches: [main]
+  # Required so the autolabeler can react to PR title, branch and file
+  # changes before the PR is merged.
+  pull_request:
+    types: [opened, reopened, synchronize]
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  update_release_draft:
+    permissions:
+      # Needed to create and update the release draft.
+      contents: write
+      # Needed for the autolabeler to apply labels to PRs.
+      pull-requests: write
+    runs-on: ubuntu-latest
+    steps:
+      - uses: release-drafter/release-drafter@v6
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}

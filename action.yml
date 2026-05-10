@@ -1,0 +1,53 @@
+name: 'CI Timing Report'
+description: 'Aggregate GitHub Actions workflow run durations for a PR head SHA and render them as a Markdown report.'
+author: 'hatsu38'
+
+branding:
+  icon: 'clock'
+  color: 'blue'
+
+inputs:
+  github-token:
+    description: 'GitHub token used to call the Actions API. Needs `actions: read`, plus `pull-requests: write` when `comment-mode` is not `off`.'
+    required: true
+    default: ${{ github.token }}
+  repository:
+    description: 'Target repository in `owner/repo` form. Defaults to the current repository.'
+    required: false
+    default: ${{ github.repository }}
+  head-sha:
+    description: 'Commit SHA to aggregate workflow runs for. When omitted, it is resolved automatically from the triggering event (workflow_run.head_sha, pull_request.head.sha, push.after, or github.sha).'
+    required: false
+  workflows:
+    description: 'Newline-separated list of workflow names to track (matches the `name:` field of each workflow file).'
+    required: true
+  language:
+    description: 'Output language. Supported: `en` (default), `ja`.'
+    required: false
+    default: 'en'
+  output-path:
+    description: 'When set, the rendered Markdown is written to this path in addition to being exposed via outputs.'
+    required: false
+  comment-mode:
+    description: 'How to post the rendered report on the associated pull request. `sticky` (default) creates one comment per PR and updates it on every run; `append` adds a new comment on every run; `off` disables posting entirely.'
+    required: false
+    default: 'sticky'
+  pr-number:
+    description: 'Pull request number to comment on. When omitted, the PR is resolved automatically from `head-sha`.'
+    required: false
+
+outputs:
+  markdown:
+    description: 'Rendered Markdown report. Empty string when at least one tracked workflow is still pending.'
+  pending:
+    description: '"true" when at least one tracked workflow is not yet completed; otherwise "false".'
+  total-duration-seconds:
+    description: 'Wall-clock total duration in seconds across all tracked runs (min start to max end).'
+  comment-id:
+    description: 'ID of the PR comment created or updated by this run. Empty when no comment was posted.'
+  comment-url:
+    description: 'HTML URL of the PR comment created or updated by this run. Empty when no comment was posted.'
+
+runs:
+  using: 'node20'
+  main: 'dist/index.js'

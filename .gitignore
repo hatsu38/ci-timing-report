@@ -1,0 +1,9 @@
+node_modules/
+lib/
+coverage/
+*.log
+
+# 注意: dist/ は意図的にコミット対象。runner は npm install を実行しないため、
+#       バンドル済み index.js をリポジトリに含める必要がある。
+.DS_Store
+.env
