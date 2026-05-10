@@ -1,0 +1,127 @@
+// Jest Snapshot v1, https://goo.gl/fbAQLP
+
+exports[`renderReport renders a Japanese report matching the snapshot 1`] = `
+"## CI Timing Report
+
+**CI全体の実行時間: 10分0秒**
+
+### ワークフロー概要
+
+| ワークフロー | 結果 | 実行時間 |
+|:--|:--|:--|
+| [Build](https://example.test/runs/1001) | :white_check_mark: | 5分0秒 |
+| [Test](https://example.test/runs/1002) | :x: | 9分0秒 |
+| Lint | - | 未実行 |
+
+---
+
+
+<details>
+<summary><strong>Build</strong> :white_check_mark: 5分0秒</summary>
+
+| ジョブ | 結果 | 実行時間 |
+|:--|:--|:--|
+| [compile](https://example.test/jobs/9001) | :white_check_mark: | 4分0秒 |
+| **合計** | | **4分0秒** |
+
+<details>
+<summary>ステップ詳細</summary>
+
+<details>
+<summary>compile :white_check_mark: 4分0秒</summary>
+
+| ステップ | 実行時間 |
+|:--|:--|
+| :white_check_mark: Set up job | 5秒 |
+| :white_check_mark: Build artifacts | 3分55秒 |
+
+</details>
+</details>
+</details>
+
+<details>
+<summary><strong>Test</strong> :x: 9分0秒</summary>
+
+| ジョブ | 結果 | 実行時間 |
+|:--|:--|:--|
+| [rspec](https://example.test/jobs/9101) | :x: | 8分0秒 |
+| **合計** | | **8分0秒** |
+
+<details>
+<summary>ステップ詳細</summary>
+
+<details>
+<summary>rspec :x: 8分0秒</summary>
+
+| ステップ | 実行時間 |
+|:--|:--|
+| :x: Run rspec | 8分0秒 |
+
+</details>
+</details>
+</details>
+"
+`;
+
+exports[`renderReport renders an English report matching the snapshot 1`] = `
+"## CI Timing Report
+
+**Total CI duration: 10m 0s**
+
+### Workflow overview
+
+| Workflow | Result | Duration |
+|:--|:--|:--|
+| [Build](https://example.test/runs/1001) | :white_check_mark: | 5m 0s |
+| [Test](https://example.test/runs/1002) | :x: | 9m 0s |
+| Lint | - | not executed |
+
+---
+
+
+<details>
+<summary><strong>Build</strong> :white_check_mark: 5m 0s</summary>
+
+| Job | Result | Duration |
+|:--|:--|:--|
+| [compile](https://example.test/jobs/9001) | :white_check_mark: | 4m 0s |
+| **Total** | | **4m 0s** |
+
+<details>
+<summary>Step details</summary>
+
+<details>
+<summary>compile :white_check_mark: 4m 0s</summary>
+
+| Step | Duration |
+|:--|:--|
+| :white_check_mark: Set up job | 5s |
+| :white_check_mark: Build artifacts | 3m 55s |
+
+</details>
+</details>
+</details>
+
+<details>
+<summary><strong>Test</strong> :x: 9m 0s</summary>
+
+| Job | Result | Duration |
+|:--|:--|:--|
+| [rspec](https://example.test/jobs/9101) | :x: | 8m 0s |
+| **Total** | | **8m 0s** |
+
+<details>
+<summary>Step details</summary>
+
+<details>
+<summary>rspec :x: 8m 0s</summary>
+
+| Step | Duration |
+|:--|:--|
+| :x: Run rspec | 8m 0s |
+
+</details>
+</details>
+</details>
+"
+`;
