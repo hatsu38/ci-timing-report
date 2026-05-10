@@ -30,13 +30,15 @@ export async function run(): Promise<void> {
     return
   }
 
-  const jobsByRunId = new Map<number, WorkflowJob[]>()
-  for (const name of inputs.workflows) {
-    const run = runsByWorkflow[name]
-    if (!run) continue
-    const jobs = await listJobsForRun(octokit, ref, run.id)
-    jobsByRunId.set(run.id, jobs)
-  }
+  const runsToFetch = inputs.workflows
+    .map((name) => runsByWorkflow[name])
+    .filter((run): run is NonNullable<typeof run> => run !== undefined)
+  const jobsForRuns = await Promise.all(
+    runsToFetch.map((run) => listJobsForRun(octokit, ref, run.id)),
+  )
+  const jobsByRunId = new Map<number, WorkflowJob[]>(
+    runsToFetch.map((run, idx) => [run.id, jobsForRuns[idx]]),
+  )
 
   const { markdown, totalDurationSeconds } = renderReport({
     trackedWorkflows: inputs.workflows,
