@@ -1,6 +1,6 @@
 # ci-timing-report-action
 
-Aggregate the durations of multiple GitHub Actions workflows that ran for the **same PR commit** and render them as a single Markdown report. Pair it with [`marocchino/sticky-pull-request-comment`](https://github.com/marocchino/sticky-pull-request-comment) to keep one always-up-to-date timing comment per PR.
+Aggregate the durations of multiple GitHub Actions workflows that ran for the **same PR commit**, render them as a single Markdown report, and post that report as a sticky comment on the pull request — all in one step, no extra Actions required.
 
 > 日本語の README は [README.ja.md](./README.ja.md) を参照してください。
 
@@ -8,10 +8,9 @@ Aggregate the durations of multiple GitHub Actions workflows that ran for the **
 
 When you have several workflows protecting a PR (unit tests, lint, e2e, etc.), each one finishes at a different time. This Action listens for every workflow completion via `workflow_run`, fetches the latest run for every tracked workflow, and:
 
-1. **Detects pending workflows.** If at least one tracked workflow has not finished yet, it returns `pending=true` and an empty Markdown body, so your comment step can simply skip the post.
+1. **Detects pending workflows.** If at least one tracked workflow has not finished yet, it returns `pending=true` and an empty Markdown body, so the comment step is skipped.
 2. **Collects timing data.** Once every workflow is in `status: completed`, it pulls jobs and steps, computes durations, and renders a Markdown report (workflow summary table + per-workflow `<details>` block + per-job step breakdown).
-
-The Action is a **pure renderer**: it does not post the comment for you. That keeps composition flexible — you can pipe the Markdown to a sticky comment, a Slack notification, an artifact, or wherever you need.
+3. **Posts the comment for you.** By default the rendered report is posted to the associated PR as a sticky comment that updates in place on every run. Switch to `append` mode to keep history, or `off` to disable posting and use the `markdown` output yourself.
 
 ## Example output
 
@@ -28,7 +27,7 @@ The Action is a **pure renderer**: it does not post the comment for you. That ke
 | [Test](...)  | :x:                | 16m 39s |
 ```
 
-(Plus collapsible per-workflow / per-job sections — see [the original PR comment](https://github.com/sheinc/she_webapp/pull/16326#issuecomment-4414341988) for a full example.)
+(Plus collapsible per-workflow / per-job sections.)
 
 ## Usage
 
@@ -52,12 +51,9 @@ permissions:
 jobs:
   report:
     runs-on: ubuntu-latest
-    if: >-
-      github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.pull_requests[0]
+    if: github.event.workflow_run.event == 'pull_request'
     steps:
-      - id: report
-        uses: hatsu38/ci-timing-report@v1
+      - uses: hatsu38/ci-timing-report@v1
         with:
           head-sha: ${{ github.event.workflow_run.head_sha }}
           workflows: |
@@ -65,26 +61,62 @@ jobs:
             Lint
             Test
           language: en
-          output-path: ${{ runner.temp }}/ci-timing.md
+```
 
-      - if: steps.report.outputs.pending != 'true'
-        uses: marocchino/sticky-pull-request-comment@v3
+That is it. The Action will resolve the PR from `head-sha`, render the report, and update its sticky comment on the PR.
+
+### Append mode (keep every run as a separate comment)
+
+```yaml
+      - uses: hatsu38/ci-timing-report@v1
         with:
-          header: ci-timing-report
-          number: ${{ github.event.workflow_run.pull_requests[0].number }}
-          path: ${{ runner.temp }}/ci-timing.md
+          head-sha: ${{ github.event.workflow_run.head_sha }}
+          workflows: |
+            Build
+            Test
+          comment-mode: append
+```
+
+### Multiple sticky scopes on one PR
+
+If you want the same PR to host more than one independent sticky comment (e.g. one for the main suite and one for the e2e suite), give each invocation its own `comment-marker`:
+
+```yaml
+      - uses: hatsu38/ci-timing-report@v1
+        with:
+          workflows: |
+            E2E
+          comment-marker: '<!-- ci-timing-report:e2e -->'
+```
+
+### Output-only (do not post a comment)
+
+```yaml
+      - id: report
+        uses: hatsu38/ci-timing-report@v1
+        with:
+          head-sha: ${{ github.event.workflow_run.head_sha }}
+          workflows: |
+            Build
+            Test
+          comment-mode: off
+          output-path: ${{ runner.temp }}/ci-timing.md
+      # use steps.report.outputs.markdown / the file however you like
 ```
 
 ## Inputs
 
 | Name | Required | Default | Description |
 |------|:--:|---|---|
-| `github-token` | yes | `${{ github.token }}` | Token used to call the Actions API. Must be able to read `actions:`. |
+| `github-token` | yes | `${{ github.token }}` | Token used to call the Actions API. Needs `actions: read`, plus `pull-requests: write` when `comment-mode` is not `off`. |
 | `repository` | no | `${{ github.repository }}` | Target repository in `owner/repo` form. |
 | `head-sha` | yes | — | Commit SHA to aggregate runs for. Pass `${{ github.event.workflow_run.head_sha }}`. |
 | `workflows` | yes | — | Newline-separated list of workflow `name:` values to track. |
 | `language` | no | `en` | `en` or `ja`. |
 | `output-path` | no | — | If set, the rendered Markdown is written to this path. |
+| `comment-mode` | no | `sticky` | `sticky` (update one comment per PR), `append` (new comment per run), or `off` (do not post). |
+| `comment-marker` | no | `<!-- ci-timing-report -->` | HTML comment used to identify the sticky comment. Override to maintain multiple sticky scopes on the same PR. |
+| `pr-number` | no | — | PR number to comment on. When omitted, the PR is resolved automatically from `head-sha`. |
 
 ## Outputs
 
@@ -93,6 +125,8 @@ jobs:
 | `markdown` | The rendered Markdown report. Empty string when `pending=true`. |
 | `pending` | `"true"` when at least one tracked workflow is not yet completed. |
 | `total-duration-seconds` | Wall-clock total duration in seconds (min start to max end across tracked runs). |
+| `comment-id` | ID of the PR comment created or updated. Empty when no comment was posted. |
+| `comment-url` | HTML URL of the PR comment created or updated. Empty when no comment was posted. |
 
 ## How "pending" works
 
@@ -100,8 +134,8 @@ The Action is designed to be triggered repeatedly by `workflow_run: completed`. 
 
 1. Lists all runs for `head-sha` and groups them by name.
 2. For each tracked workflow, picks the most recent run (by `created_at`).
-3. If **any** of those runs has `status != "completed"`, it sets `pending=true` and returns an empty body.
-4. Only when **every** tracked workflow has completed does it generate the Markdown.
+3. If **any** of those runs has `status != "completed"`, it sets `pending=true` and returns without posting.
+4. Only when **every** tracked workflow has completed does it render the Markdown and update the sticky comment.
 
 This means the comment is rewritten exactly once per PR commit — when the slowest workflow finishes — even though the workflow itself fires 3, 5, 8 times.
 
@@ -110,21 +144,21 @@ This means the comment is rewritten exactly once per PR commit — when the slow
 ## Pitfalls (read these)
 
 - **`head-sha` must come from the event payload**, not `github.sha`. In a `workflow_run` workflow, `github.sha` points to the commit on the default branch, not the PR head.
-- **`pull_requests[0]` is empty for forked PRs.** GitHub does not hydrate it unless the PR is from the same repository. Guard the comment step with `if: github.event.workflow_run.pull_requests[0]`.
-- **Permissions.** You need `actions: read` to read jobs/steps and `pull-requests: write` to update the comment. The defaults of `GITHUB_TOKEN` for fork PRs are read-only.
+- **Forked PRs.** GitHub's `GITHUB_TOKEN` is read-only for fork PRs, so `pull-requests: write` cannot be granted to a workflow_run triggered by a fork. Either guard the job with a fork check or use a token that has the necessary scope.
+- **Permissions.** You need `actions: read` to read jobs/steps. `pull-requests: write` is required when `comment-mode` is `sticky` or `append`.
 - **Same-name workflow renames** are tracked by name. If you rename a workflow mid-PR, the old name will show as "not executed". Use a stable `name:` field.
 - **Re-runs of the same workflow.** Only the latest run (by `created_at`) is reported.
 
 ## Local development
 
 ```bash
-npm install
-npm run lint
-npm test
-npm run build      # rebuilds dist/index.js (must be committed)
+pnpm install
+pnpm lint
+pnpm test
+pnpm build      # rebuilds dist/index.js (must be committed)
 ```
 
-`dist/` is committed because GitHub does not run `npm install` on Action repositories. CI verifies that `dist/` is in sync with `src/` via `git diff --exit-code dist/`.
+`dist/` is committed because GitHub does not run `pnpm install` on Action repositories. CI verifies that `dist/` is in sync with `src/`.
 
 ## License
 
